@@ -305,3 +305,10 @@ dump: all
 run_test: clean dump fs 
 	make clean
 	make run
+
+local: 
+	@$(MAKE) clean
+	@$(MAKE) dump
+	@$(MAKE) build
+	@$(MAKE) fs
+	@$(MAKE) run

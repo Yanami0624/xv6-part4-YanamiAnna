@@ -91,8 +91,15 @@ usertrap(void)
     exit(-1);
 
   // give up the CPU if this is a timer interrupt.
+  /*
   if(which_dev == 2)
     yield();
+    */
+  p->time_remain--;
+  if(p->time_remain == 0) {
+    p->time_remain = p->time_slice;
+    yield();
+  }
 
   usertrapret();
 }

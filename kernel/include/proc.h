@@ -64,6 +64,9 @@ struct proc {
   struct dirent *cwd;          // Current directory
   char name[16];               // Process name (debugging)
   int tmask;                    // trace mask
+
+  int time_slice;
+  int time_remain;
 };
 
 void            reg_info(void);

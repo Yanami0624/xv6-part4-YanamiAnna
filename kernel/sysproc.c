@@ -154,3 +154,16 @@ sys_trace(void)
   myproc()->tmask = mask;
   return 0;
 }
+
+uint64 sys_set_timeslice(void) {
+  int time_slice;
+
+  argint(0, &time_slice);
+
+  myproc()->time_slice = time_slice;
+  myproc()->time_remain = time_slice;
+
+  //printf("pid: %d, time: %d\n", myproc()->pid, myproc()->time_slice);
+
+  return 0;
+}

@@ -376,6 +376,9 @@ fork(void)
 
   np->state = RUNNABLE;
 
+  np->time_slice = 2;
+  np->time_remain = 2;
+
   release(&np->lock);
 
   return pid;
