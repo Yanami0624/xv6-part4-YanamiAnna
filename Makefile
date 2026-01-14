@@ -90,7 +90,7 @@ CFLAGS += -D QEMU
 endif
 
 USER_CFLAGS = 
-SCHEDULER_TYPE ?= RR
+SCHEDULER_TYPE = PRIORITY
 TEST_PROGRAM ?= test_proc_rr
 
 ifeq ($(SCHEDULER_TYPE), RR)
@@ -305,3 +305,10 @@ dump: all
 run_test: clean dump fs 
 	make clean
 	make run
+
+local:
+	@$(MAKE) clean
+	@$(MAKE) dump
+	@$(MAKE) build
+	@$(MAKE) fs
+	@$(MAKE) run

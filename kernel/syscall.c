@@ -120,36 +120,39 @@ extern uint64 sys_sysinfo(void);
 extern uint64 sys_rename(void);
 extern uint64 sys_shutdown(void);
 extern uint64 sys_dup2(void);
+extern uint64 sys_set_priority(void);
 
-static uint64 (*syscalls[])(void) = {
-  [SYS_fork]        sys_fork,
-  [SYS_exit]        sys_exit,
-  [SYS_wait]        sys_wait,
-  [SYS_pipe]        sys_pipe,
-  [SYS_read]        sys_read,
-  [SYS_kill]        sys_kill,
-  [SYS_exec]        sys_exec,
-  [SYS_fstat]       sys_fstat,
-  [SYS_chdir]       sys_chdir,
-  [SYS_dup]         sys_dup,
-  [SYS_getpid]      sys_getpid,
-  [SYS_sbrk]        sys_sbrk,
-  [SYS_sleep]       sys_sleep,
-  [SYS_uptime]      sys_uptime,
-  [SYS_open]        sys_open,
-  [SYS_write]       sys_write,
-  [SYS_mkdir]       sys_mkdir,
-  [SYS_close]       sys_close,
-  [SYS_test_proc]   sys_test_proc,
-  [SYS_dev]         sys_dev,
-  [SYS_readdir]     sys_readdir,
-  [SYS_getcwd]      sys_getcwd,
-  [SYS_remove]      sys_remove,
-  [SYS_trace]       sys_trace,
-  [SYS_sysinfo]     sys_sysinfo,
-  [SYS_rename]      sys_rename,
-  [SYS_shutdown]    sys_shutdown,
-  [SYS_dup2]        sys_dup2,
+    static uint64 (*syscalls[])(void) = {
+        [SYS_fork] sys_fork,
+        [SYS_exit] sys_exit,
+        [SYS_wait] sys_wait,
+        [SYS_pipe] sys_pipe,
+        [SYS_read] sys_read,
+        [SYS_kill] sys_kill,
+        [SYS_exec] sys_exec,
+        [SYS_fstat] sys_fstat,
+        [SYS_chdir] sys_chdir,
+        [SYS_dup] sys_dup,
+        [SYS_getpid] sys_getpid,
+        [SYS_sbrk] sys_sbrk,
+        [SYS_sleep] sys_sleep,
+        [SYS_uptime] sys_uptime,
+        [SYS_open] sys_open,
+        [SYS_write] sys_write,
+        [SYS_mkdir] sys_mkdir,
+        [SYS_close] sys_close,
+        [SYS_test_proc] sys_test_proc,
+        [SYS_dev] sys_dev,
+        [SYS_readdir] sys_readdir,
+        [SYS_getcwd] sys_getcwd,
+        [SYS_remove] sys_remove,
+        [SYS_trace] sys_trace,
+        [SYS_sysinfo] sys_sysinfo,
+        [SYS_rename] sys_rename,
+        [SYS_shutdown] sys_shutdown,
+        [SYS_dup2] sys_dup2,
+        [SYS_set_priority] sys_set_priority,
+
 };
 
 static char *sysnames[] = {
@@ -181,6 +184,8 @@ static char *sysnames[] = {
   [SYS_rename]      "rename",
   [SYS_shutdown]    "shutdown",
   [SYS_dup2]        "dup2",
+  [SYS_set_priority]        "sys_set_priority",
+
 };
 
 void

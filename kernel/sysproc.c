@@ -154,3 +154,12 @@ sys_trace(void)
   myproc()->tmask = mask;
   return 0;
 }
+
+uint64 sys_set_priority(void) {
+  int pri;
+  argint(0, &pri);
+
+  myproc()->priority = pri;
+
+  return 0;
+}
