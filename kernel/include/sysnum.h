@@ -33,5 +33,6 @@
 #define SYS_set_timeslice   54322
 #define SYS_set_priority    54323
 #define SYS_get_priority    54324
+#define SYS_debug           11451
 
 #endif

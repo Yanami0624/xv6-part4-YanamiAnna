@@ -165,6 +165,7 @@ int main() {
     // High priority mixed workload
     if((pid5=fork())==0) {
         set_priority(3);    // High priority
+        
         mixed_task(5, 3);
         exit(0);
     }

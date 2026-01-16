@@ -13,7 +13,9 @@
 #include "include/file.h"
 #include "include/trap.h"
 #include "include/vm.h"
+#include "include/timer.h"
 
+#define DEBUGPID 6
 
 struct cpu cpus[NCPU];
 
@@ -376,6 +378,14 @@ fork(void)
 
   np->state = RUNNABLE;
 
+  np->priority = DEFAULT_PRIORITY;
+  np->slice = DEFAULT_SLICE;
+
+  np->debug = 0;
+  if(np->pid == DEBUGPID) {
+    printf("debug booted!\n");
+    np->debug = 1;
+  }
   release(&np->lock);
 
   return pid;
@@ -524,6 +534,16 @@ wait(uint64 addr)
   }
 }
 
+void slice_add(struct proc* p, int delta) {
+  //printf("add()called, pid%d->slice:%d\n", p->pid, p->slice);
+  int new = p->slice + delta;
+  new = MIN((new), MAX_SLICE);
+  new = MAX((new), 0);
+
+  p->slice = new;
+}
+
+
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.
 // Scheduler never returns.  It loops, doing:
@@ -534,7 +554,7 @@ wait(uint64 addr)
 void
 scheduler(void)
 {
-  struct proc *p;
+  //struct proc *p;
   struct cpu *c = mycpu();
   extern pagetable_t kernel_pagetable;
 
@@ -542,11 +562,21 @@ scheduler(void)
   for(;;){
     // Avoid deadlock by ensuring that devices can interrupt.
     intr_on();
-    
+
+    for(int i = 0; i < NPROC; ++i) {
+      struct proc *p = &proc[i];
+      if(p->state != UNUSED && p->state != ZOMBIE) {
+        slice_add(p, DEFAULT_SLICE);
+        if(ticks % 36 == 0) p->priority = MIN(p->priority + 1, MAX_PRIORITY);
+      }
+    }
+
     int found = 0;
-    for(p = proc; p < &proc[NPROC]; p++) {
+    for(int i = 0; i < NPROC; ++i) {
+      struct proc *p = &proc[i];
       acquire(&p->lock);
-      if(p->state == RUNNABLE) {
+      if(p->state == RUNNABLE && p->slice >= MIN_SLICE * p->priority) {
+        p->slice -= MIN_SLICE * p->priority;
         // Switch to chosen process.  It is the process's job
         // to release its lock and then reacquire it
         // before jumping back to us.
@@ -678,6 +708,9 @@ wakeup(void *chan)
 
   for(p = proc; p < &proc[NPROC]; p++) {
     acquire(&p->lock);
+    
+    //if(p->state == SLEEPING && ticks % 1 == 0) p->sleep_ratio ++;
+
     if(p->state == SLEEPING && p->chan == chan) {
       p->state = RUNNABLE;
     }

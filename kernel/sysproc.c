@@ -115,6 +115,9 @@ sys_sleep(void)
       release(&tickslock);
       return -1;
     }
+
+    if(ticks - ticks0 % 1 == 0) myproc()->priority = MAX(myproc()->priority - 1, 1);
+
     sleep(&ticks, &tickslock);
   }
   release(&tickslock);
@@ -152,5 +155,23 @@ sys_trace(void)
     return -1;
   }
   myproc()->tmask = mask;
+  return 0;
+}
+
+uint64 sys_set_priority(void) {
+  int pri;
+  argint(0, &pri);
+  myproc()->priority = pri;
+  myproc()->slice = DEFAULT_SLICE;
+  return 0;
+}
+
+uint64 sys_get_priority(void) {
+  return myproc()->priority;
+}
+
+uint64 sys_debug(void) {
+  myproc()->debug = 1;
+  printf("debug booted!\n");
   return 0;
 }

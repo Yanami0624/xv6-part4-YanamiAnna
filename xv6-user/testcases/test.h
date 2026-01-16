@@ -5,3 +5,5 @@
 int set_timeslice(int);
 int set_priority(int);
 int get_priority(void);
+
+int debug(void);

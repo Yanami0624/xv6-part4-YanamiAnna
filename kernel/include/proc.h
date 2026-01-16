@@ -64,7 +64,24 @@ struct proc {
   struct dirent *cwd;          // Current directory
   char name[16];               // Process name (debugging)
   int tmask;                    // trace mask
+
+  int priority;    //base
+  int slice;
+
+  int debug;
 };
+
+#define DEFAULT_PRIORITY 5
+#define DEFAULT_SLICE 500
+#define RATIO (DEFAULT_SLICE * DEFAULT_PRIORITY / 2)
+
+#define MAX_PRIORITY 10
+
+#define MAX_SLICE (DEFAULT_SLICE * (MAX_PRIORITY * 2))
+#define MIN_SLICE (DEFAULT_SLICE / 2)
+
+#define MAX(a, b) (a < b ? b : a)
+#define MIN(a, b) (a < b ? a : b)
 
 void            reg_info(void);
 int             cpuid(void);
