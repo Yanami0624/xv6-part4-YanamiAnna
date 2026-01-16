@@ -64,7 +64,23 @@ struct proc {
   struct dirent *cwd;          // Current directory
   char name[16];               // Process name (debugging)
   int tmask;                    // trace mask
+
+  int priority;
+  int run_ratio;
 };
+
+#define DEFAULT_PRIORITY 5
+#define MAX_PRIORITY (DEFAULT_PRIORITY * 4)
+#define MIN_PRIORITY (1)
+
+#define DEFAULT_RATIO 4
+#define MAX_RATIO (DEFAULT_RATIO * 2)
+#define MIN_RATIO (0)
+
+#define RATIO (DEFAULT_PRIORITY / DEFAULT_RATIO)
+
+#define MAX(a, b) (a < b ? b : a)
+#define MIN(a, b) (a < b ? a : b)
 
 void            reg_info(void);
 int             cpuid(void);

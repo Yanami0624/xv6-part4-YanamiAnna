@@ -376,6 +376,9 @@ fork(void)
 
   np->state = RUNNABLE;
 
+  np->priority = DEFAULT_PRIORITY;
+  np->run_ratio = DEFAULT_RATIO;
+
   release(&np->lock);
 
   return pid;
@@ -542,15 +545,35 @@ scheduler(void)
   for(;;){
     // Avoid deadlock by ensuring that devices can interrupt.
     intr_on();
+
+    for (p = proc; p < &proc[NPROC]; p++) {
+      acquire(&p->lock);
+      p->run_ratio ++;
+      if(p->run_ratio >= MAX_RATIO) {
+        p->run_ratio = DEFAULT_RATIO;
+        p->priority = MIN(p->priority + 1, MAX_PRIORITY);
+      }
+      release(&p->lock);
+    }
+    
+    
+    int minval = MAX_PRIORITY;
+    struct proc *who = proc;
+    for (p = proc; p < &proc[NPROC]; p++) {
+      acquire(&p->lock);
+      if(p->state == RUNNABLE && p->priority < minval) {
+        minval = p->priority;
+        who = p;
+      }
+      release(&p->lock);
+    }
     
     int found = 0;
-    for(p = proc; p < &proc[NPROC]; p++) {
-      acquire(&p->lock);
-      if(p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        // printf("[scheduler]found runnable proc with pid: %d\n", p->pid);
+    //for(p = proc; p < &proc[NPROC]; p++) {
+      if(who->state == RUNNABLE) {
+        acquire(&who->lock);
+        p = who;
+        //printf("%d chosen, with pri %d\n", p->pid, p->priority);
         p->state = RUNNING;
         c->proc = p;
         w_satp(MAKE_SATP(p->kpagetable));
@@ -558,14 +581,30 @@ scheduler(void)
         swtch(&c->context, &p->context);
         w_satp(MAKE_SATP(kernel_pagetable));
         sfence_vma();
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
         c->proc = 0;
 
         found = 1;
+        release(&p->lock);
+      } else {
+        for (p = proc; p < &proc[NPROC]; p++) {
+          acquire(&p->lock);
+          if(p->state == RUNNABLE) {
+            p->state = RUNNING;
+            c->proc = p;
+            w_satp(MAKE_SATP(p->kpagetable));
+            sfence_vma();
+            swtch(&c->context, &p->context);
+            w_satp(MAKE_SATP(kernel_pagetable));
+            sfence_vma();
+            c->proc = 0;
+
+            found = 1;
+          }
+          release(&p->lock);
+        }
       }
-      release(&p->lock);
-    }
+      
+    //}
     if(found == 0) {
       intr_on();
       asm volatile("wfi");

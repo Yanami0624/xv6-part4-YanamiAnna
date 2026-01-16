@@ -115,6 +115,12 @@ sys_sleep(void)
       release(&tickslock);
       return -1;
     }
+
+    if ((ticks - ticks0) % 4 == 0) {
+      struct proc *p = myproc();
+      p->priority = MAX(p->priority - 1, MIN_PRIORITY);
+    }
+    
     sleep(&ticks, &tickslock);
   }
   release(&tickslock);
@@ -153,4 +159,18 @@ sys_trace(void)
   }
   myproc()->tmask = mask;
   return 0;
+}
+
+uint64
+sys_set_priority(void) {
+  int pri;
+  argint(0, &pri);
+  myproc()->priority = pri;
+  myproc()->run_ratio = DEFAULT_RATIO;
+  return 0;
+}
+
+uint64 
+sys_get_priority(void) {
+  return myproc()->priority;
 }

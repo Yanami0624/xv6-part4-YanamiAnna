@@ -90,24 +90,12 @@ CFLAGS += -D QEMU
 endif
 
 USER_CFLAGS = 
-SCHEDULER_TYPE ?= RR
+SCHEDULER_TYPE = MLFQ
 TEST_PROGRAM ?= test_proc_rr
 
-ifeq ($(SCHEDULER_TYPE), RR)
-	TEST_PROGRAM = test_proc_rr
-	CFLAGS += -DSCHEDULER_RR
-	USER_CFLAGS += -DSCHEDULER_RR
-else ifeq ($(SCHEDULER_TYPE), PRIORITY)
-	TEST_PROGRAM = test_proc_priority
-	CFLAGS += -DSCHEDULER_PRIORITY
-	USER_CFLAGS += -DSCHEDULER_PRIORITY
-else ifeq ($(SCHEDULER_TYPE), MLFQ)
-	TEST_PROGRAM = test_proc_mlfq
-	CFLAGS += -DSCHEDULER_MLFQ
-	USER_CFLAGS += -DSCHEDULER_MLFQ
-else
-	$(error Unknown scheduler type: $(SCHEDULER_TYPE))
-endif
+TEST_PROGRAM = test_proc_mlfq
+CFLAGS += -DSCHEDULER_MLFQ
+USER_CFLAGS += -DSCHEDULER_MLFQ
 
 TEST_PROGRAM := $(strip $(TEST_PROGRAM))
 
@@ -305,3 +293,10 @@ dump: all
 run_test: clean dump fs 
 	make clean
 	make run
+
+local:
+	@$(MAKE) clean
+	@$(MAKE) dump
+	@$(MAKE) build
+	@$(MAKE) fs
+	@$(MAKE) run
