@@ -90,20 +90,11 @@ CFLAGS += -D QEMU
 endif
 
 USER_CFLAGS = 
-TYPE ?= COW
-TEST_PROGRAM ?= test_mem_cow
+TYPE = COW
 
-ifeq ($(TYPE), COW)
-	TEST_PROGRAM = test_mem_cow
-	CFLAGS += -DTYPE_COW
-	USER_CFLAGS += -DTYPE_COW
-else ifeq ($(TYPE), LAZY)
-	TEST_PROGRAM = test_mem_lazy_allocation
-	CFLAGS += -DTYPE_LAZY_ALLOCATION
-	USER_CFLAGS += -DTYPE_LAZY_ALLOCATION
-else
-	$(error Unknown target type: $(TYPE))
-endif
+TEST_PROGRAM = test_mem_lazy_allocation
+CFLAGS += -DTYPE_LAZY_ALLOCATION
+USER_CFLAGS += -DTYPE_LAZY_ALLOCATION
 
 TEST_PROGRAM := $(strip $(TEST_PROGRAM))
 
@@ -301,3 +292,11 @@ dump: all
 run_test: clean dump fs 
 	make clean
 	make run
+	
+
+local:
+	@$(MAKE) clean
+	@$(MAKE) dump
+	@$(MAKE) build
+	@$(MAKE) fs
+	@$(MAKE) run

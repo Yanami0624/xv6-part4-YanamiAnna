@@ -16,6 +16,9 @@ void freerange(void *pa_start, void *pa_end);
 
 extern char kernel_end[]; // first address after kernel.
 
+int refcnt[PHYSTOP / PGSIZE];
+struct spinlock reflock;
+
 struct run {
   struct run *next;
 };
@@ -30,6 +33,7 @@ void
 kinit()
 {
   initlock(&kmem.lock, "kmem");
+  initlock(&reflock, "reflock");
   kmem.freelist = 0;
   kmem.npage = 0;
   freerange(kernel_end, (void*)PHYSTOP);
@@ -61,6 +65,15 @@ kfree(void *pa)
     panic("kfree");
 
   // Fill with junk to catch dangling refs.
+
+  acquire(&reflock);
+  refcnt[(uint64)pa / PGSIZE]--;
+  if(refcnt[(uint64)pa / PGSIZE] > 0){
+    release(&reflock);
+    return;
+  }
+  release(&reflock);
+
   memset(pa, 1, PGSIZE);
 
   r = (struct run*)pa;
@@ -88,8 +101,16 @@ kalloc(void)
   }
   release(&kmem.lock);
 
+  /*
   if(r)
     memset((char*)r, 5, PGSIZE); // fill with junk
+    */
+  if(r){
+    memset((char*)r, 0, PGSIZE);
+    acquire(&reflock);
+    refcnt[(uint64)r / PGSIZE] = 1;
+    release(&reflock);
+  }
   return (void*)r;
 }
 
@@ -97,4 +118,26 @@ uint64
 freemem_amount(void)
 {
   return kmem.npage << PGSHIFT;
+}
+
+#define ALLPAGES (PHYSTOP / PGSIZE)
+
+uint64 pgcnt(void) {
+  return ALLPAGES - kmem.npage;
+}
+
+void
+incref(uint64 pa)
+{
+  acquire(&reflock);
+  refcnt[pa / PGSIZE]++;
+  release(&reflock);
+}
+
+void
+decref(uint64 pa)
+{
+  acquire(&reflock);
+  refcnt[pa / PGSIZE]--;
+  release(&reflock);
 }

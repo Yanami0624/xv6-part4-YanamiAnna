@@ -232,9 +232,9 @@ vmunmap(pagetable_t pagetable, uint64 va, uint64 npages, int do_free)
 
   for(a = va; a < va + npages*PGSIZE; a += PGSIZE){
     if((pte = walk(pagetable, a, 0)) == 0)
-      panic("vmunmap: walk");
+      continue;
     if((*pte & PTE_V) == 0)
-      panic("vmunmap: not mapped");
+      continue;
     if(PTE_FLAGS(*pte) == PTE_V)
       panic("vmunmap: not a leaf");
     if(do_free){
@@ -368,8 +368,9 @@ uvmfree(pagetable_t pagetable, uint64 sz)
 // physical memory.
 // returns 0 on success, -1 on failure.
 // frees any allocated pages on failure.
+
 int
-uvmcopy(pagetable_t old, pagetable_t new, pagetable_t knew, uint64 sz)
+cmtuvmcopy(pagetable_t old, pagetable_t new, pagetable_t knew, uint64 sz)
 {
   pte_t *pte;
   uint64 pa, i = 0, ki = 0;
@@ -403,7 +404,47 @@ uvmcopy(pagetable_t old, pagetable_t new, pagetable_t knew, uint64 sz)
   vmunmap(new, 0, i / PGSIZE, 1);
   return -1;
 }
-
+  
+ int
+ uvmcopy(pagetable_t old, pagetable_t new, pagetable_t knew, uint64 sz)
+ {
+   pte_t *pte;
+   uint64 pa, va, ki = 0;
+   uint flags;
+ 
+   for(va = 0; va < sz; va += PGSIZE){
+     if((pte = walk(old, va, 0)) == 0)
+      panic("uvmcopy: pte should exist");
+     if((*pte & PTE_V) == 0)
+      panic("uvmcopy: page not present");
+ 
+     pa = PTE2PA(*pte);
+     flags = PTE_FLAGS(*pte);
+ 
+     // 父进程页：清写位，加 COW
+     *pte = (*pte) | PTE_COW;
+ 
+     // 子进程用户页表
+     if(mappages(new, va, PGSIZE, pa,
+         (flags & ~PTE_W) | PTE_COW) < 0)
+       goto err;
+ 
+     // 子进程内核页表（不带 PTE_U）
+     if(mappages(knew, ki, PGSIZE, pa,
+         (flags & ~PTE_U & ~PTE_W) | PTE_COW) < 0)
+       goto err;
+ 
+     incref(pa);
+     ki += PGSIZE;
+   }
+   return 0;
+ 
+ err:
+   vmunmap(new, 0, va / PGSIZE, 0);
+   vmunmap(knew, 0, ki / PGSIZE, 0);
+   return -1;
+ }
+ 
 // mark a PTE invalid for user access.
 // used by exec for the user stack guard page.
 void
@@ -417,6 +458,45 @@ uvmclear(pagetable_t pagetable, uint64 va)
   *pte &= ~PTE_U;
 }
 
+int
+handle_page_fault(pagetable_t pagetable, uint64 va)
+{
+  struct proc *p = myproc();
+  va = PGROUNDDOWN(va);
+
+  if(va >= p->sz || va < PGSIZE)
+    return -1;
+
+  pte_t *pte = walk(pagetable, va, 0);
+
+  // lazy allocation
+  if(pte == 0 || (*pte & PTE_V) == 0){
+    char *mem = kalloc();
+    if(mem == 0)
+      return -1;
+    memset(mem, 0, PGSIZE);
+    return mappages(pagetable, va, PGSIZE,
+                     (uint64)mem, PTE_R|PTE_W|PTE_U);
+  }
+
+  // COW
+  if(*pte & PTE_COW){
+    uint64 pa = PTE2PA(*pte);
+    char *mem = kalloc();
+    if(mem == 0)
+      return -1;
+    memmove(mem, (void*)pa, PGSIZE);
+    uint flags = PTE_FLAGS(*pte);
+    flags = (flags | PTE_W) & ~PTE_COW;
+    *pte = PA2PTE(mem) | flags;
+    kfree((void*)pa);
+    return 0;
+  }
+
+  return -1;
+}
+
+
 // Copy from kernel to user.
 // Copy len bytes from src to virtual address dstva in a given page table.
 // Return 0 on success, -1 on error.
@@ -428,8 +508,13 @@ copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
   while(len > 0){
     va0 = PGROUNDDOWN(dstva);
     pa0 = walkaddr(pagetable, va0);
-    if(pa0 == NULL)
-      return -1;
+    if(pa0 == NULL) {
+      if(handle_page_fault(pagetable, dstva) < 0)
+        return -1;
+      pa0 = walkaddr(pagetable, va0);
+      if(pa0 == 0)
+        return -1;
+    }
     n = PGSIZE - (dstva - va0);
     if(n > len)
       n = len;
@@ -464,8 +549,14 @@ copyin(pagetable_t pagetable, char *dst, uint64 srcva, uint64 len)
   while(len > 0){
     va0 = PGROUNDDOWN(srcva);
     pa0 = walkaddr(pagetable, va0);
-    if(pa0 == NULL)
+    if(pa0 == NULL) {
+      if(handle_page_fault(pagetable, srcva) < 0)
+        return -1;
+      pa0 = walkaddr(pagetable, va0);
+      if(pa0 == 0)
+        return -1;
       return -1;
+    }
     n = PGSIZE - (srcva - va0);
     if(n > len)
       n = len;

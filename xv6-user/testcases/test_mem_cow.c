@@ -15,6 +15,7 @@
 * the physical page count should increase by one.
 */
 
+// test_mem_cow
 int main() {
     printf("Testing Copy-on-Write\n");
     
@@ -38,6 +39,8 @@ int main() {
     
     int after_init_pages = getpgcnt();
     printf("Physical pages after initialization: %d (should be +1)\n", after_init_pages);
+
+    
     
     if (after_init_pages != initial_pages + 1) {
         printf("ERROR: Expected %d pages, got %d\n", initial_pages + 1, after_init_pages);
@@ -56,8 +59,10 @@ int main() {
         + 1 + 2         // kernel stack with mapping, in `proc_kpagetable`
         ;
     
+
     // Fork a process
     int pid = fork();
+
     if (pid < 0) {
         printf("fork failed\n");
         exit(1);

@@ -43,6 +43,55 @@ trapinithart(void)
   #endif
 }
 
+#include "include/kalloc.h"
+#include "include/vm.h"
+#include "include/string.h"
+
+
+void lazy_handler() {
+  uint64 va = r_stval();
+  va = PGROUNDDOWN(va);
+  struct proc* p = myproc();
+  if(va >= p->sz || va < PGSIZE) goto done;
+  char *mem = kalloc();
+  if(mem == 0){
+    p->killed = 1;
+    goto done;
+  }
+
+  memset(mem, 0, PGSIZE);
+
+  if(mappages(p->pagetable, va, PGSIZE,
+              (uint64)mem,
+              PTE_R | PTE_W | PTE_U) < 0){
+    kfree(mem);
+    goto done;
+  }
+  return;
+
+  done:
+  printf("---------------lazy_handler\n");
+  printf("\nusertrap(): unexpected scause %p pid=%d %s\n", r_scause(), p->pid, p->name);
+  printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
+  // trapframedump(p->trapframe);
+  p->killed = 1;
+}
+
+void cow_handler(pte_t *pte) {
+  uint64 pa = PTE2PA(*pte);
+  char *mem = kalloc();
+  if(mem == 0){
+    myproc()->killed = 1;
+  } else {
+    memmove(mem, (void*)pa, PGSIZE);
+    uint flags = PTE_FLAGS(*pte);
+    flags = (flags | PTE_W) & ~PTE_COW;
+    *pte = PA2PTE(mem) | flags;
+    kfree((void*)pa);
+  }
+}
+
+#include "include/vm.h"
 //
 // handle an interrupt, exception, or system call from user space.
 // called from trampoline.S
@@ -81,10 +130,27 @@ usertrap(void)
     // ok
   } 
   else {
-    printf("\nusertrap(): unexpected scause %p pid=%d %s\n", r_scause(), p->pid, p->name);
-    printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
-    // trapframedump(p->trapframe);
-    p->killed = 1;
+    uint64 scause = r_scause();
+    if(scause == 13 || scause == 15){
+      uint64 va = PGROUNDDOWN(r_stval());
+      pte_t *pte = walk(p->pagetable, va, 0);
+    
+      if(pte == 0 || !(*pte & PTE_V)){
+        lazy_handler();
+      } else if((scause == 15) && (*pte & PTE_COW)){
+        cow_handler(pte);
+      } else {
+        p->killed = 1;
+      }
+    }
+    
+    
+    else {
+      printf("\nusertrap(): unexpected scause %p pid=%d %s\n", r_scause(), p->pid, p->name);
+      printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
+      // trapframedump(p->trapframe);
+      p->killed = 1;
+    }
   }
 
   if(p->killed)

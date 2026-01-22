@@ -95,8 +95,11 @@ sys_sbrk(void)
   if(argint(0, &n) < 0)
     return -1;
   addr = myproc()->sz;
+  /*
   if(growproc(n) < 0)
     return -1;
+    */
+  myproc()->sz += n;
   return addr;
 }
 
@@ -153,4 +156,8 @@ sys_trace(void)
   }
   myproc()->tmask = mask;
   return 0;
+}
+
+uint64 sys_getpgcnt(void) {
+  return pgcnt();
 }
