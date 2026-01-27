@@ -93,17 +93,9 @@ USER_CFLAGS =
 ALGO ?= FIFO
 TEST_PROGRAM ?= test_vm_fifo
 
-ifeq ($(ALGO), FIFO)
-	TEST_PROGRAM = test_vm_fifo
-	CFLAGS += -DALGO_FIFO
-	USER_CFLAGS += -DALGO_FIFO
-else ifeq ($(ALGO), LRU)
-	TEST_PROGRAM = test_vm_lru
-	CFLAGS += -DALGO_LRU
-	USER_CFLAGS += -DALGO_LRU
-else
-	$(error Unknown target algo: $(ALGO))
-endif
+TEST_PROGRAM = test_vm_lru
+CFLAGS += -DALGO_LRU
+USER_CFLAGS += -DALGO_LRU
 
 TEST_PROGRAM := $(strip $(TEST_PROGRAM))
 

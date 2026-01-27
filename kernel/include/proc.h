@@ -133,6 +133,7 @@ void create_pgn(struct VMA*, uint64);
 void global_page_init(void);
 void swap_from_global(uint64);
 pagenode* target_global_pgn(uint64);
+void lru_update(uint64);
 
 #define deb if(0)
 

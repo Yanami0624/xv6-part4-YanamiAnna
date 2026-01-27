@@ -997,3 +997,13 @@ void swap_from_global(uint64 va) {
     return;
   }
 }
+
+void lru_update(uint64 va) {
+  for (int i = 0; i < GLOBAL_PGN; ++i) {
+    if (global_page[i].flag == INMEM && global_page[i].va == va &&
+        global_page[i].pid == myproc()->pid) {
+      global_page[i].last_vis = ticks;
+      return;
+    }
+  }
+}

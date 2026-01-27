@@ -124,7 +124,7 @@ extern uint64 sys_mmap(void);
 extern uint64 sys_munmap(void);
 extern uint64 sys_set_max_page_in_mem(void);
 extern uint64 sys_get_swap_count(void);
-
+extern uint64 sys_lru_access_notify(void);
 
 
 static uint64 (*syscalls[])(void) = {
@@ -162,6 +162,7 @@ static uint64 (*syscalls[])(void) = {
 
   [SYS_set_max_page_in_mem] sys_set_max_page_in_mem,
   [SYS_get_swap_count]      sys_get_swap_count,
+  [SYS_lru_access_notify]   sys_lru_access_notify,
 };
 
 static char *sysnames[] = {
@@ -198,6 +199,7 @@ static char *sysnames[] = {
 
   [SYS_set_max_page_in_mem] "sys_set_max_page_in_mem",
   [SYS_get_swap_count]      "sys_get_swap_count",
+  [SYS_lru_access_notify]   "sys_lru_access_notify"
 };
 
 void

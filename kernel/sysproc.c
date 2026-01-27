@@ -172,3 +172,11 @@ uint64
 sys_get_swap_count(void) {
   return myproc()->swap_cnt;
 }
+
+uint64
+sys_lru_access_notify(void) {
+  uint64 va;
+  argaddr(0, &va);
+  lru_update(va);
+  return 0;
+}
