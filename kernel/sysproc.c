@@ -154,3 +154,21 @@ sys_trace(void)
   myproc()->tmask = mask;
   return 0;
 }
+
+uint64
+sys_set_max_page_in_mem(void) {
+  struct proc* p = myproc();
+  int n;
+  argint(0, &n);
+
+  p->max_mem_page = n;
+  p->cur_mem_page = 0;
+  p->swap_cnt = 0;
+
+  return 0;
+}
+
+uint64
+sys_get_swap_count(void) {
+  return myproc()->swap_cnt;
+}

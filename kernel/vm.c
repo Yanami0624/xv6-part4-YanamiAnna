@@ -651,6 +651,7 @@ void vmprint(pagetable_t pagetable)
 }
 
 uint64 mymmap(int fd, uint64 addr, uint64 len, int prot, int flags, uint64 offset) {
+  deb printf("my_mmap()\n");
   struct proc *p = myproc();
   struct VMA *vma;
   uint64 start = p->sz, end = TRAPFRAME;
@@ -680,11 +681,16 @@ uint64 mymmap(int fd, uint64 addr, uint64 len, int prot, int flags, uint64 offse
   vma->vm_next = cnt;
   cnt->vm_prev = vma;
 
+  for(int va = vma->vm_start; va > vma->vm_end; va += PGSIZE) {
+    // create_pgn(vma, va);
+  }
+
   return addr;
 }
 
 uint64 sys_mmap()
 {
+  //printf("sys_mmap()\n");
   uint64 addr;
   int len, prot, flags, offset, fd;
 
@@ -695,6 +701,30 @@ uint64 sys_mmap()
   if((addr = mymmap(fd, addr, (uint64)len, prot, flags, offset)) == -1)
     return -1; 
   return addr;
+}
+
+void munmap(uint64 addr, int len) {
+  struct proc* p = myproc();
+  struct VMA* vma;
+  for (vma = p->head.vm_next; vma != &p->head; vma = vma->vm_next)
+    if (addr >= vma->vm_start && addr <= vma->vm_end) break;
+
+  pte_t* pte;
+  for (uint64 va = addr; va < addr + len; va += PGSIZE) {
+    if ((pte = walk(p->pagetable, va, 0)) == 0) panic("munmap: walk");
+    if ((*pte & PTE_V) == 0) continue;
+    if (PTE_FLAGS(*pte) == PTE_V) panic("munmap: not a leaf");
+    uint64 pa = PTE2PA(*pte);
+    kfree((void*)pa);
+    *pte = 0;
+  }
+
+  vma->vm_start = addr + len;
+  if (vma->vm_start == vma->vm_end) {
+    vma->vm_next->vm_prev = vma->vm_prev;
+    vma->vm_prev->vm_next = vma->vm_next;
+    freeshare(vma);
+  }
 }
 
 uint64 sys_munmap()

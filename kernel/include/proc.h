@@ -1,14 +1,28 @@
+
+// proc.h
 #ifndef __PROC_H
 #define __PROC_H
 
+#include "fat32.h"
+#include "file.h"
 #include "param.h"
 #include "riscv.h"
-#include "types.h"
 #include "spinlock.h"
-#include "file.h"
-#include "fat32.h"
 #include "trap.h"
+#include "types.h"
 
+enum pgnstate { INGLOBAL, INMEM, PGNUNUSED, INVALID };
+
+typedef struct pagenode {
+  int pid;
+  uint64 va;
+  enum pgnstate flag;
+  uint64 last_vis;
+  char page[PGSIZE];
+  struct pagenode* next;
+} pagenode;
+
+#define GLOBAL_PGN 100
 #define MAX_VMA 16  // 每个进程最多16个映射区域
 
 struct VMA {
@@ -18,7 +32,10 @@ struct VMA {
   int flags;
   uint64 vm_off;
   struct VMA *vm_next, *vm_prev;
+
+  pagenode pgn_head;
 };
+
 
 // Saved registers for kernel context switches.
 struct context {
@@ -42,10 +59,10 @@ struct context {
 
 // Per-CPU state.
 struct cpu {
-  struct proc *proc;          // The process running on this cpu, or null.
-  struct context context;     // swtch() here to enter scheduler().
-  int noff;                   // Depth of push_off() nesting.
-  int intena;                 // Were interrupts enabled before push_off()?
+  struct proc* proc;       // The process running on this cpu, or null.
+  struct context context;  // swtch() here to enter scheduler().
+  int noff;                // Depth of push_off() nesting.
+  int intena;              // Were interrupts enabled before push_off()?
 };
 
 extern struct cpu cpus[NCPU];
@@ -57,53 +74,66 @@ struct proc {
   struct spinlock lock;
 
   // p->lock must be held when using these:
-  enum procstate state;        // Process state
-  struct proc *parent;         // Parent process
-  void *chan;                  // If non-zero, sleeping on chan
-  int killed;                  // If non-zero, have been killed
-  int xstate;                  // Exit status to be returned to parent's wait
-  int pid;                     // Process ID
+  enum procstate state;  // Process state
+  struct proc* parent;   // Parent process
+  void* chan;            // If non-zero, sleeping on chan
+  int killed;            // If non-zero, have been killed
+  int xstate;            // Exit status to be returned to parent's wait
+  int pid;               // Process ID
 
   // these are private to the process, so p->lock need not be held.
-  uint64 kstack;               // Virtual address of kernel stack
-  uint64 sz;                   // Size of process memory (bytes)
-  pagetable_t pagetable;       // User page table
-  pagetable_t kpagetable;      // Kernel page table
-  struct trapframe *trapframe; // data page for trampoline.S
-  struct context context;      // swtch() here to run process
-  struct file *ofile[NOFILE];  // Open files
-  struct dirent *cwd;          // Current directory
-  char name[16];               // Process name (debugging)
+  uint64 kstack;                // Virtual address of kernel stack
+  uint64 sz;                    // Size of process memory (bytes)
+  pagetable_t pagetable;        // User page table
+  pagetable_t kpagetable;       // Kernel page table
+  struct trapframe* trapframe;  // data page for trampoline.S
+  struct context context;       // swtch() here to run process
+  struct file* ofile[NOFILE];   // Open files
+  struct dirent* cwd;           // Current directory
+  char name[16];                // Process name (debugging)
   int tmask;                    // trace mask
   struct VMA head;
+
+  int max_mem_page;
+  int cur_mem_page;
+
+  int swap_cnt;
 };
 
-void            reg_info(void);
-int             cpuid(void);
-void            exit(int);
-int             fork(void);
-int             growproc(int);
-pagetable_t     proc_pagetable(struct proc *);
-void            proc_freepagetable(pagetable_t, uint64);
-int             kill(int);
-struct cpu*     mycpu(void);
-struct cpu*     getmycpu(void);
-struct proc*    myproc();
-void            procinit(void);
-void            scheduler(void) __attribute__((noreturn));
-void            sched(void);
-void            setproc(struct proc*);
-void            sleep(void*, struct spinlock*);
-void            userinit(void);
-int             wait(uint64);
-void            wakeup(void*);
-void            yield(void);
-int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);
-int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
-void            procdump(void);
-uint64          procnum(void);
-void            test_proc_init(int);
-struct VMA*     allocshare();
-void            freeshare(struct VMA *vma);
+void reg_info(void);
+int cpuid(void);
+void exit(int);
+int fork(void);
+int growproc(int);
+pagetable_t proc_pagetable(struct proc*);
+void proc_freepagetable(pagetable_t, uint64);
+int kill(int);
+struct cpu* mycpu(void);
+struct cpu* getmycpu(void);
+struct proc* myproc();
+void procinit(void);
+void scheduler(void) __attribute__((noreturn));
+void sched(void);
+void setproc(struct proc*);
+void sleep(void*, struct spinlock*);
+void userinit(void);
+int wait(uint64);
+void wakeup(void*);
+void yield(void);
+int either_copyout(int user_dst, uint64 dst, void* src, uint64 len);
+int either_copyin(void* dst, int user_src, uint64 src, uint64 len);
+void procdump(void);
+uint64 procnum(void);
+void test_proc_init(int);
+struct VMA* allocshare();
+void freeshare(struct VMA* vma);
+// int swap2glob();
+// void swap2vma(uint64);
+void create_pgn(struct VMA*, uint64);
+void global_page_init(void);
+void swap_from_global(uint64);
+pagenode* target_global_pgn(uint64);
+
+#define deb if(0)
 
 #endif

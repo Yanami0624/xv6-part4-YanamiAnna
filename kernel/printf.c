@@ -114,6 +114,7 @@ printf(char *fmt, ...)
       break;
     }
   }
+  // consputc('\n');
   if(locking)
     release(&pr.lock);
 }
@@ -134,12 +135,14 @@ void backtrace()
 {
   uint64 *fp = (uint64 *)r_fp();
   uint64 *bottom = (uint64 *)PGROUNDUP((uint64)fp);
-  printf("backtrace:\n");
+  printf("backtrace:\n\n\n");
+  printf("riscv64-linux-gnu-addr2line -f -p -e target/kernel /");
   while (fp < bottom) {
     uint64 ra = *(fp - 1);
-    printf("%p\n", ra - 4);
+    printf("%p ", ra - 4);
     fp = (uint64 *)*(fp - 2);
   }
+  printf("\n\n");
 }
 
 void

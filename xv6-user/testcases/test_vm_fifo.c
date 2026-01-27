@@ -14,7 +14,7 @@
 */
 int main() {
     printf("Testing FIFO Page Replacement Algorithm\n");
-    sleep(5);
+    //sleep(5);
     
     // Set maximum pages in memory to trigger page replacement
     set_max_page_in_mem(4);
@@ -53,6 +53,7 @@ int main() {
     int final_swaps = get_swap_count();
     int total_swaps = final_swaps - initial_swaps;
     printf("Total swaps: %d (expected: 8)\n", total_swaps);
+
 
     // Check consistency
     for (int i = 0; i < TOTAL_PAGES; i++) {
